@@ -389,4 +389,114 @@ describe("generateModelsFromIr", () => {
       path.join(snapshotDir, "custom-discriminant.ts"),
     );
   });
+
+  it("should include mediaRef and objectRef in externalRefFieldTypes", async () => {
+    const mediaField: IFieldDef = {
+      key: "cover",
+      name: "Cover",
+      description: "Cover media",
+      fieldType: {
+        type: "value",
+        value: {
+          type: "mediaRef",
+          mediaRef: {},
+        },
+      },
+      metadata: { addedInVersion: 1 },
+    };
+
+    const objectField: IFieldDef = {
+      key: "linkedObject",
+      name: "Linked object",
+      description: "Object reference",
+      fieldType: {
+        type: "value",
+        value: {
+          type: "object",
+          object: {
+            interfaceTypeRids: [],
+            objectTypeRids: [],
+          },
+        },
+      },
+      metadata: { addedInVersion: 1 },
+    };
+
+    const assetRecord: IRecordDef = {
+      key: "Asset",
+      name: "Asset",
+      description: "Record with media and object refs",
+      fields: [mediaField, objectField],
+      metadata: { addedInVersion: 1 },
+    };
+
+    const schema: IRealTimeDocumentSchema = {
+      name: "Test Schema",
+      description: "Media and object external refs",
+      version: 1,
+      primaryModelKeys: ["Asset"],
+      models: {
+        Asset: {
+          type: "record",
+          record: assetRecord,
+        } as IModelDef,
+      },
+    };
+
+    const result = await generateModelsFromIr(schema);
+    const formatted = await formatWithPrettier(result);
+
+    expect(formatted).toContain("cover: 'mediaRef'");
+    expect(formatted).toContain("linkedObject: 'objectRef'");
+
+    await expect(formatted).toMatchFileSnapshot(path.join(snapshotDir, "media-and-object-refs.ts"));
+  });
+
+  it("should use custom type and schema import paths when provided", async () => {
+    const noteField: IFieldDef = {
+      key: "body",
+      name: "Body",
+      description: "Note body",
+      fieldType: {
+        type: "value",
+        value: {
+          type: "string",
+          string: {},
+        },
+      },
+      metadata: { addedInVersion: 1 },
+    };
+
+    const noteRecord: IRecordDef = {
+      key: "Note",
+      name: "Note",
+      description: "A simple note",
+      fields: [noteField],
+      metadata: { addedInVersion: 1 },
+    };
+
+    const schema: IRealTimeDocumentSchema = {
+      name: "Test Schema",
+      description: "Custom import paths",
+      version: 1,
+      primaryModelKeys: ["Note"],
+      models: {
+        Note: {
+          type: "record",
+          record: noteRecord,
+        } as IModelDef,
+      },
+    };
+
+    const result = await generateModelsFromIr(schema, {
+      typeImportPath: "../generated/types.js",
+      schemaImportPath: "../generated/schema.js",
+    });
+    const formatted = await formatWithPrettier(result);
+
+    expect(formatted).toContain("from '../generated/types.js'");
+    expect(formatted).toContain("from '../generated/schema.js'");
+
+    await expect(formatted).toMatchFileSnapshot(path.join(snapshotDir, "custom-import-paths.ts"));
+  });
 });
